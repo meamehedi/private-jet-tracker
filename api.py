@@ -110,7 +110,7 @@ async def fetch_path(path: str) -> dict:
     raise RuntimeError(f"All live ADS-B providers failed: {last_error}")
 
 async def poll_once() -> None:
-    global last_refresh
+    global last_refresh, feed_source
     async with refresh_lock:
         now = time.monotonic()
         if now - last_refresh < 15:
@@ -233,6 +233,17 @@ async def search(q: str = Query(min_length=2, max_length=80)):
             aircraft = [item for raw in payload.get("ac", []) if (item := normalize(raw, now_ms))]
         except Exception as exc:
             log.info("No current ADS-B registration result for %s: %s", term, exc)
+    # adsb.fi uses a different public registration endpoint from adsb.lol.
+    if not aircraft and len(term) >= 3 and any(ch.isdigit() for ch in term) and client:
+        try:
+            rr = await client.get("https://opendata.adsb.fi/api/v2/registration/" + term.upper())
+            if rr.status_code == 200:
+                payload = rr.json()
+                now_raw = float(payload.get("now") or time.time() * 1000)
+                now_ms = now_raw if now_raw > 1_000_000_000_000 else now_raw * 1000
+                aircraft = [item for raw in payload.get("ac", []) if (item := normalize(raw, now_ms))]
+        except Exception as exc:
+            log.info("adsb.fi registration lookup did not return a live position for %s: %s", term, exc)
     # Registry lookup still provides aircraft details when there is no current signal.
     if not aircraft and len(term) >= 3 and any(ch.isdigit() for ch in term):
         try:
