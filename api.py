@@ -252,13 +252,14 @@ async def get_history(registration: str, limit: int = Query(default=200, ge=1, l
     if cached and time.monotonic() - cached[0] < 1800:
         return cached[1]
     # Resolve the registration to its Mode-S hex using the public aircraft registry.
+    aircraft_record = {}
     try:
-        async with httpx.AsyncClient(timeout=20) as registry:
+        async with httpx.AsyncClient(timeout=15) as registry:
             rr = await registry.get("https://api.adsbdb.com/v0/aircraft/" + reg)
-            rr.raise_for_status()
-            aircraft_record = rr.json().get("response", {}).get("aircraft", {})
+            if rr.status_code == 200:
+                aircraft_record = rr.json().get("response", {}).get("aircraft", {}) or {}
     except Exception as exc:
-        return {"registration":reg,"flights":[],"note":"Aircraft registry lookup is unavailable: "+str(exc)}
+        log.warning("Optional registry enrichment failed for %s: %s", reg, exc)
     hex_ = (aircraft_record.get("mode_s") or "").lower()
     try:
         assert history_client
