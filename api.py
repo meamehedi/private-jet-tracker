@@ -180,13 +180,27 @@ async def search(q: str = Query(min_length=2, max_length=80)):
         if matched or aircraft_match:
             people.append({**person,"source_url":PEOPLE_SOURCE,"association":"Publicly reported association","aircraft":[{**a,"live_seen":any((x.get("reg") or "").upper()==a["reg"] for x in live.values())} for a in person["aircraft"]]})
     aircraft = [a for a in live.values() if any(term in str(a.get(k) or "").lower() for k in ("reg","hex","type_code","type","operator","callsign"))]
-    if not aircraft and term.upper().startswith("N"):
+    # Registration lookup works for US and international tail numbers, even when
+    # the aircraft is not currently transmitting a live ADS-B position.
+    if not aircraft and len(term) >= 3 and any(ch.isdigit() for ch in term):
         try:
-            payload = await fetch_path("/v2/reg/" + term.upper())
-            now_ms = float(payload.get("now") or time.time()*1000)
-            aircraft = [x for raw in payload.get("ac",[]) if (x:=normalize(raw,now_ms))]
-        except Exception:
-            pass
+            async with httpx.AsyncClient(timeout=15) as registry:
+                rr = await registry.get("https://api.adsbdb.com/v0/aircraft/" + term.upper())
+                if rr.status_code == 200:
+                    record = rr.json().get("response", {}).get("aircraft", {})
+                    if record:
+                        aircraft = [{
+                            "hex": (record.get("mode_s") or "").lower(),
+                            "reg": record.get("registration") or term.upper(),
+                            "type_code": record.get("icao_type"),
+                            "type": record.get("type") or record.get("manufacturer"),
+                            "operator": record.get("registered_owner"),
+                            "lat": None, "lon": None, "alt_ft": None, "gs": None,
+                            "on_ground": None, "last_seen": None,
+                            "registry": record, "source": "ADSBdb aircraft registry"
+                        }]
+        except Exception as exc:
+            log.warning("Registry lookup failed for %s: %s", term, exc)
     return {"people":people,"aircraft":aircraft}
 
 @app.get("/api/people")
