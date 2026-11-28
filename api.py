@@ -60,12 +60,25 @@ PEOPLE = [
     {"name":"George Lucas","aliases":[],"source_url":"https://www.celebplanes.com/celebrity/george-lucas","aircraft":[{"reg":"N138GL","type":"Gulfstream G700","status":"Reported association"}]},
     {"name":"Harrison Ford","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars/harrison-ford","aircraft":[{"reg":"N6GU","type":"Cessna Citation Sovereign","status":"Reported association"},{"reg":"N28S","type":"Aircraft model not specified","status":"Reported association"},{"reg":"N6HY","type":"Aircraft model not specified","status":"Reported association"}]}
 
-    {"name":"Vinod Khosla","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"N85NV","type":"Aircraft type from registry","status":"Reported association"},{"reg":"N604SB","type":"Aircraft type from registry","status":"Reported association"}]},
-    {"name":"Lawrence Stroll","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"OE-LSS","type":"Aircraft type from registry","status":"Reported association"}]},
-    {"name":"Stephen Schwarzman","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"N112CS","type":"Aircraft type from registry","status":"Reported association"}]},
-    {"name":"Nassef Sawiris","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"M-YNNS","type":"Aircraft type from registry","status":"Reported association"}]},
-    {"name":"Paul Tudor Jones","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"N117TF","type":"Aircraft type from registry","status":"Reported association"}]},
-    {"name":"Andrew Forrest","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"VH-FMG","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"Vinod Khosla","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"N85NV","type":"Gulfstream V","status":"Reported association"},{"reg":"N604SB","type":"Bombardier Challenger 605","status":"Reported association"}]},
+    {"name":"Lawrence Stroll","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"OE-LSS","type":"Bombardier Global 7500","status":"Reported association"}]},
+    {"name":"Stephen Schwarzman","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"N112CS","type":"Gulfstream G650ER","status":"Reported association"}]},
+    {"name":"Nassef Sawiris","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"M-YNNS","type":"Gulfstream G700","status":"Reported association"}]},
+    {"name":"Paul Tudor Jones","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"N117TF","type":"Bombardier Global 7500","status":"Reported association"}]},
+    {"name":"Andrew Forrest","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"VH-FMG","type":"Bombardier Global 7500","status":"Reported association"}]},
+    {"name":"Mike Cannon-Brookes","aliases":[],"source_url":"https://www.celebplanes.com/aircraft","aircraft":[{"reg":"N1711M","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"Mukesh Ambani","aliases":[],"source_url":"https://www.celebplanes.com/aircraft","aircraft":[{"reg":"VT-ASR","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"Rodolphe Saade","aliases":[],"source_url":"https://www.celebplanes.com/aircraft","aircraft":[{"reg":"OE-LYS","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"Shahid Khan","aliases":[],"source_url":"https://www.celebplanes.com/aircraft","aircraft":[{"reg":"N919FG","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"Stan Kroenke","aliases":[],"source_url":"https://www.celebplanes.com/aircraft","aircraft":[{"reg":"N729KF","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"Yusaku Maezawa","aliases":[],"source_url":"https://www.celebplanes.com/aircraft","aircraft":[{"reg":"N555MZ","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"Larry Ellison","aliases":[],"source_url":"https://www.celebplanes.com/aircraft","aircraft":[{"reg":"N817GS","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"Marc Benioff","aliases":[],"source_url":"https://www.celebplanes.com/aircraft","aircraft":[{"reg":"N650HA","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"Steve Ballmer","aliases":[],"source_url":"https://www.celebplanes.com/aircraft","aircraft":[{"reg":"N709DS","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"Steven Spielberg","aliases":[],"source_url":"https://www.celebplanes.com/aircraft","aircraft":[{"reg":"N900KS","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"Phil Knight","aliases":[],"source_url":"https://www.celebplanes.com/aircraft","aircraft":[{"reg":"N1KE","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"David Geffen","aliases":[],"source_url":"https://www.celebplanes.com/aircraft","aircraft":[{"reg":"N221DG","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"Jody Allen","aliases":[],"source_url":"https://www.celebplanes.com/aircraft","aircraft":[{"reg":"N650AF","type":"Aircraft type from registry","status":"Reported association"}]},
 ]
 PEOPLE_SOURCE = "https://www.aviorajets.com/registration"
 
