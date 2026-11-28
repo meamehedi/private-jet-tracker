@@ -260,8 +260,6 @@ async def get_history(registration: str, limit: int = Query(default=200, ge=1, l
     except Exception as exc:
         return {"registration":reg,"flights":[],"note":"Aircraft registry lookup is unavailable: "+str(exc)}
     hex_ = (aircraft_record.get("mode_s") or "").lower()
-    if not hex_:
-        return {"registration":reg,"flights":[],"note":"No Mode-S hex was available for this registration."}
     try:
         assert history_client
         dr = await history_client.get("/data-range")
@@ -270,7 +268,7 @@ async def get_history(registration: str, limit: int = Query(default=200, ge=1, l
         last_date = datetime.strptime(date_range["last_date"], "%Y-%m-%d").date()
         first_date = datetime.strptime(date_range["first_date"], "%Y-%m-%d").date()
         end_date = last_date + timedelta(days=1)
-        start_date = max(first_date, last_date - timedelta(days=30))
+        start_date = first_date
         request_body = {
             "match":{"registration_prefix":reg},
             "limit":min(limit,1000),
