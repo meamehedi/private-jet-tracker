@@ -20,3 +20,6 @@ The application is not deployed yet. Before public launch, configure database cr
 ## Data and privacy
 
 Respect source licensing and attribution requirements. The deployment configuration defaults to honoring LADD/PIA privacy filtering.
+
+
+Historical flight records are queried from the public adsb.aero archive API (`https://adsb.aero/api/docs`). The archive currently reports coverage from 2025-01-01 through 2026-05-01. Searches are by aircraft registration prefix; coverage is incomplete and aircraft movement does not identify passengers.
