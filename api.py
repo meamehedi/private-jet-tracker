@@ -12,7 +12,7 @@ logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("jettrace")
 
 BASE = "https://api.adsb.lol"
-POLL_SECONDS = 60
+POLL_SECONDS = 300  # stay within the public anonymous API quota
 JET_TYPES = sorted(set("""
 GLF2 GLF3 GLF4 GLF5 GLF6 GLF7 GLF7T GLEX GL5T GL6T GL7T GL8T GA5C GA6C GA7C GA8C
 G150 G280 G500 G600 G650 G700 G800 GIV G450 G550 G650ER
@@ -81,19 +81,16 @@ async def poll_once() -> None:
         if now - last_refresh < 15:
             return
         found: dict[str, dict] = {}
-        # ADSB.lol accepts comma-separated type codes. Batch to keep requests bounded.
-        for i in range(0, len(JET_TYPES), 10):
-            path = "/v2/type/" + ",".join(JET_TYPES[i:i+10])
-            try:
-                payload = await fetch_path(path)
-                now_ms = float(payload.get("now") or time.time() * 1000)
-                for raw in payload.get("ac", []):
-                    item = normalize(raw, now_ms)
-                    if item:
-                        found[item["hex"]] = item
-            except Exception as exc:
-                log.warning("ADSB.lol request failed for batch %s: %s", i // 10, exc)
-            await asyncio.sleep(1.1)
+        # One comma-separated request keeps polling within the public anonymous API quota.
+        try:
+            payload = await fetch_path("/v2/type/" + ",".join(JET_TYPES))
+            now_ms = float(payload.get("now") or time.time() * 1000)
+            for raw in payload.get("ac", []):
+                item = normalize(raw, now_ms)
+                if item:
+                    found[item["hex"]] = item
+        except Exception as exc:
+            log.warning("ADSB.lol business-jet request failed: %s", exc)
         now_ts = time.time()
         for hx, item in found.items():
             live[hx] = item
@@ -145,7 +142,9 @@ async def health():
 async def get_live():
     if not last_refresh or time.monotonic() - last_refresh > 90:
         asyncio.create_task(poll_once())
-    rows = sorted(live.values(), key=lambda x: x.get("last_seen") or "", reverse=True)
+    cutoff = time.time() - 900
+    rows = [x for x in live.values() if x.get("last_seen") and datetime.fromisoformat(x["last_seen"]).timestamp() >= cutoff]
+    rows.sort(key=lambda x: x.get("last_seen") or "", reverse=True)
     return {"aircraft":rows,"count":len(rows),"airborne":sum(not x["on_ground"] for x in rows),"updated_at":utc(time.time() - (time.monotonic()-last_refresh)) if last_refresh else None}
 
 @app.get("/api/search")
