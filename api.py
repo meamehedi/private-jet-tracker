@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("jettrace")
 
-BASE = "https://api.adsb.one"
+BASE = "https://api.airplanes.live"
 POLL_SECONDS = 300  # stay within the public anonymous API quota
 JET_TYPES = sorted(set("""
 GLF2 GLF3 GLF4 GLF5 GLF6 GLF7 GLF7T GLEX GL5T GL6T GL7T GL8T GA5C GA6C GA7C GA8C
@@ -65,7 +65,7 @@ def normalize(ac: dict, now_ms: float) -> dict | None:
         "on_ground": alt == "ground" or ac.get("gs") == 0,
         "gs": ac.get("gs"), "track": ac.get("track"),
         "last_seen": utc((now_ms / 1000) - float(ac.get("seen_pos") or 0)),
-        "source": "ADSB One community ADS-B network",
+        "source": "Airplanes.live community ADS-B network",
     }
 
 async def fetch_path(path: str) -> dict:
@@ -90,7 +90,7 @@ async def poll_once() -> None:
                 if item:
                     found[item["hex"]] = item
         except Exception as exc:
-            log.warning("ADS-B provider business-jet request failed: %s", exc)
+            log.warning("Airplanes.live business-jet request failed: %s", exc)
         now_ts = time.time()
         for hx, item in found.items():
             live[hx] = item
@@ -136,7 +136,7 @@ async def shutdown():
 
 @app.get("/api/health")
 async def health():
-    return {"ok":True,"source":"ADSB One","last_refresh":utc(time.time() - (time.monotonic()-last_refresh)) if last_refresh else None,"aircraft_count":len(live)}
+    return {"ok":True,"source":"Airplanes.live","last_refresh":utc(time.time() - (time.monotonic()-last_refresh)) if last_refresh else None,"aircraft_count":len(live)}
 
 @app.get("/api/live")
 async def get_live():
