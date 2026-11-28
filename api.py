@@ -1,4 +1,6 @@
 import asyncio
+import csv
+import io
 import logging
 import time
 from datetime import datetime, timezone, timedelta
@@ -57,6 +59,13 @@ PEOPLE = [
     {"name":"Mark Wahlberg","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars/mark-wahlberg","aircraft":[{"reg":"N143MW","type":"Bombardier Global 6000/6500","status":"Reported association"}]},
     {"name":"George Lucas","aliases":[],"source_url":"https://www.celebplanes.com/celebrity/george-lucas","aircraft":[{"reg":"N138GL","type":"Gulfstream G700","status":"Reported association"}]},
     {"name":"Harrison Ford","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars/harrison-ford","aircraft":[{"reg":"N6GU","type":"Cessna Citation Sovereign","status":"Reported association"},{"reg":"N28S","type":"Aircraft model not specified","status":"Reported association"},{"reg":"N6HY","type":"Aircraft model not specified","status":"Reported association"}]}
+
+    {"name":"Vinod Khosla","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"N85NV","type":"Aircraft type from registry","status":"Reported association"},{"reg":"N604SB","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"Lawrence Stroll","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"OE-LSS","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"Stephen Schwarzman","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"N112CS","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"Nassef Sawiris","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"M-YNNS","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"Paul Tudor Jones","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"N117TF","type":"Aircraft type from registry","status":"Reported association"}]},
+    {"name":"Andrew Forrest","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker","aircraft":[{"reg":"VH-FMG","type":"Aircraft type from registry","status":"Reported association"}]},
 ]
 PEOPLE_SOURCE = "https://www.aviorajets.com/registration"
 
@@ -70,6 +79,7 @@ client: httpx.AsyncClient | None = None
 history_client: httpx.AsyncClient | None = None
 history_cache: dict[str, tuple[float, dict]] = {}
 feed_source = "Not connected"
+AIRPORTS_BY_IDENT: dict[str, dict[str, str]] = {}
 
 app = FastAPI(title="MehediTracker Public Aircraft API")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
@@ -131,9 +141,17 @@ async def poll_once() -> None:
             # set of regional 250 NM windows, respecting its 1 req/sec limit.
             if client:
                 regions = [
-                    (47.45, -122.31), (40.64, -73.78), (34.05, -118.25),
-                    (51.47, -0.45), (25.25, 55.36), (1.36, 103.99),
-                    (35.55, 139.78), (-33.94, 151.18)
+                    # North America
+                    (47.45, -122.31), (49.19, -123.18), (37.62, -122.38),
+                    (34.05, -118.25), (39.86, -104.67), (32.90, -97.04),
+                    (41.98, -87.90), (40.64, -73.78), (38.85, -77.04),
+                    (33.64, -84.43), (25.79, -80.29), (43.68, -79.63),
+                    # Europe and Middle East
+                    (51.47, -0.45), (48.86, 2.55), (47.46, 8.55),
+                    (40.49, -3.57), (25.25, 55.36), (24.43, 54.65),
+                    # Asia-Pacific and other hubs
+                    (1.36, 103.99), (22.31, 113.91), (35.55, 139.78),
+                    (-33.94, 151.18), (-23.43, -46.47), (-26.13, 28.24)
                 ]
                 for idx, (lat, lon) in enumerate(regions):
                     try:
@@ -191,6 +209,26 @@ async def startup():
     global client, history_client
     client = httpx.AsyncClient(timeout=25, headers={"User-Agent":"MehediTracker/1.0 (public aircraft research dashboard)"})
     history_client = httpx.AsyncClient(base_url="https://adsb.aero/api/v1", timeout=35, headers={"User-Agent":"MehediTracker/1.0"})
+    # OurAirports provides airport municipality/city names for route labels.
+    try:
+        airport_response = await client.get(
+            "https://raw.githubusercontent.com/davidmegginson/ourairports/master/data/airports.csv",
+            timeout=25
+        )
+        airport_response.raise_for_status()
+        reader = csv.DictReader(io.StringIO(airport_response.text))
+        for row in reader:
+            ident = (row.get("ident") or "").upper()
+            if ident and row.get("latitude_deg") and row.get("longitude_deg"):
+                AIRPORTS_BY_IDENT[ident] = {
+                    "city": (row.get("municipality") or "").strip(),
+                    "country": (row.get("iso_country") or "").strip(),
+                    "name": (row.get("name") or "").strip(),
+                    "iata": (row.get("iata_code") or "").strip()
+                }
+        log.info("Loaded %d airport city records", len(AIRPORTS_BY_IDENT))
+    except Exception as exc:
+        log.warning("Airport city database unavailable: %s", exc)
     asyncio.create_task(poll_loop())
 
 @app.on_event("shutdown")
@@ -200,9 +238,25 @@ async def shutdown():
     if history_client:
         await history_client.aclose()
 
+
+def add_route_cities(flight: dict) -> dict:
+    """Attach city labels only when the archive identifies a nearby airport."""
+    row = dict(flight)
+    for side in ("start", "end"):
+        ident = str(row.get(f"{side}_airport_ident") or "").upper()
+        airport = AIRPORTS_BY_IDENT.get(ident, {})
+        city = airport.get("city") or ""
+        country = airport.get("country") or ""
+        row[f"{side}_city"] = city or None
+        row[f"{side}_country"] = country or None
+        row[f"{side}_airport_label"] = (
+            airport.get("name") or row.get(f"{side}_airport_name") or None
+        )
+    return row
+
 @app.get("/api/health")
 async def health():
-    return {"ok":True,"source":"Airplanes.live","last_refresh":utc(time.time() - (time.monotonic()-last_refresh)) if last_refresh else None,"aircraft_count":len(live)}
+    return {"ok":True,"source":feed_source,"last_refresh":utc(time.time() - (time.monotonic()-last_refresh)) if last_refresh else None,"aircraft_count":len(live)}
 
 @app.get("/api/live")
 async def get_live():
@@ -340,7 +394,7 @@ async def get_history(registration: str, limit: int = Query(default=200, ge=1, l
             "registration":reg,
             "hex":hex_ or None,
             "aircraft":aircraft_record,
-            "flights":results[:limit],
+            "flights":[add_route_cities(row) for row in results[:limit]],
             "archive_start":start_date.isoformat(),
             "archive_end":last_date.isoformat(),
             "note":"Historical archive coverage ends "+last_date.isoformat()+". This is ADS-B-observed activity, not a complete record of every flight."
@@ -366,7 +420,7 @@ async def get_flights():
         page = response.json()
         rows = page.get("flights", [])
         return {
-            "flights": rows,
+            "flights": [add_route_cities(row) for row in rows],
             "source": "adsb.aero historical ADS-B archive",
             "window_from": page.get("window_from"),
             "note": "Latest archived flight records. Search an aircraft registration to see its longer history."
