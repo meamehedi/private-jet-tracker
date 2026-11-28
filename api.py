@@ -69,6 +69,7 @@ refresh_lock = asyncio.Lock()
 client: httpx.AsyncClient | None = None
 history_client: httpx.AsyncClient | None = None
 history_cache: dict[str, tuple[float, dict]] = {}
+feed_source = "Not connected"
 
 app = FastAPI(title="MehediTracker Public Aircraft API")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
@@ -94,12 +95,14 @@ def normalize(ac: dict, now_ms: float) -> dict | None:
     }
 
 async def fetch_path(path: str) -> dict:
+    global feed_source
     assert client
     last_error = None
     for base in BASES:
         try:
             response = await client.get(base + path)
             response.raise_for_status()
+            feed_source = base
             return response.json()
         except Exception as exc:
             last_error = exc
@@ -116,13 +119,41 @@ async def poll_once() -> None:
         # One comma-separated request keeps polling within the public anonymous API quota.
         try:
             payload = await fetch_path("/v2/type/" + ",".join(JET_TYPES))
-            now_ms = float(payload.get("now") or time.time() * 1000)
+            now_raw = float(payload.get("now") or time.time() * 1000)
+            now_ms = now_raw if now_raw > 1_000_000_000_000 else now_raw * 1000
             for raw in payload.get("ac", []):
                 item = normalize(raw, now_ms)
                 if item:
                     found[item["hex"]] = item
         except Exception as exc:
-            log.warning("Airplanes.live business-jet request failed: %s", exc)
+            log.warning("Global ADS-B type feed failed: %s", exc)
+            # adsb.fi does not expose a public global snapshot. Query a small
+            # set of regional 250 NM windows, respecting its 1 req/sec limit.
+            if client:
+                regions = [
+                    (47.45, -122.31), (40.64, -73.78), (34.05, -118.25),
+                    (51.47, -0.45), (25.25, 55.36), (1.36, 103.99),
+                    (35.55, 139.78), (-33.94, 151.18)
+                ]
+                for idx, (lat, lon) in enumerate(regions):
+                    try:
+                        if idx:
+                            await asyncio.sleep(1.1)
+                        response = await client.get(
+                            f"https://opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/250"
+                        )
+                        response.raise_for_status()
+                        payload = response.json()
+                        now_raw = float(payload.get("now") or time.time() * 1000)
+                        now_ms = now_raw if now_raw > 1_000_000_000_000 else now_raw * 1000
+                        for raw in payload.get("ac", []):
+                            item = normalize(raw, now_ms)
+                            if item and item.get("type_code") in JET_TYPES:
+                                item["source"] = "adsb.fi regional public ADS-B network"
+                                found[item["hex"]] = item
+                        feed_source = "adsb.fi regional public ADS-B network"
+                    except Exception as region_exc:
+                        log.warning("adsb.fi regional feed failed at %.2f,%.2f: %s", lat, lon, region_exc)
         now_ts = time.time()
         for hx, item in found.items():
             live[hx] = item
@@ -180,7 +211,7 @@ async def get_live():
     cutoff = time.time() - 900
     rows = [x for x in live.values() if x.get("last_seen") and datetime.fromisoformat(x["last_seen"]).timestamp() >= cutoff]
     rows.sort(key=lambda x: x.get("last_seen") or "", reverse=True)
-    return {"aircraft":rows,"count":len(rows),"airborne":sum(not x["on_ground"] for x in rows),"updated_at":utc(time.time() - (time.monotonic()-last_refresh)) if last_refresh else None}
+    return {"aircraft":rows,"count":len(rows),"airborne":sum(not x["on_ground"] for x in rows),"source":feed_source,"updated_at":utc(time.time() - (time.monotonic()-last_refresh)) if last_refresh else None}
 
 @app.get("/api/search")
 async def search(q: str = Query(min_length=2, max_length=80)):
