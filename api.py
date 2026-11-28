@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Any
 
 import httpx
@@ -61,6 +61,8 @@ positions: dict[str, list[dict[str, Any]]] = {}
 last_refresh: float = 0
 refresh_lock = asyncio.Lock()
 client: httpx.AsyncClient | None = None
+history_client: httpx.AsyncClient | None = None
+history_cache: dict[str, tuple[float, dict]] = {}
 
 app = FastAPI(title="JETTRACE Public Aircraft API")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
@@ -142,14 +144,17 @@ async def poll_loop() -> None:
 
 @app.on_event("startup")
 async def startup():
-    global client
+    global client, history_client
     client = httpx.AsyncClient(base_url=BASE, timeout=25, headers={"User-Agent":"JETTRACE/1.0"})
+    history_client = httpx.AsyncClient(base_url="https://adsb.aero", timeout=35, headers={"User-Agent":"JETTRACE/1.0"})
     asyncio.create_task(poll_loop())
 
 @app.on_event("shutdown")
 async def shutdown():
     if client:
         await client.aclose()
+    if history_client:
+        await history_client.aclose()
 
 @app.get("/api/health")
 async def health():
@@ -200,6 +205,65 @@ async def get_aircraft(hex: str):
         return result[0] if result else {"detail":"No recent ADS-B position found"}
     except Exception:
         return {"detail":"Aircraft not found in the current feed"}
+
+@app.get("/api/history/{registration}")
+async def get_history(registration: str, limit: int = Query(default=200, ge=1, le=1000)):
+    reg = registration.strip().upper()
+    cached = history_cache.get(reg)
+    if cached and time.monotonic() - cached[0] < 1800:
+        return cached[1]
+    # Resolve the registration to its Mode-S hex using the public aircraft registry.
+    try:
+        async with httpx.AsyncClient(timeout=20) as registry:
+            rr = await registry.get("https://api.adsbdb.com/v0/aircraft/" + reg)
+            rr.raise_for_status()
+            aircraft_record = rr.json().get("response", {}).get("aircraft", {})
+    except Exception as exc:
+        return {"registration":reg,"flights":[],"note":"Aircraft registry lookup is unavailable: "+str(exc)}
+    hex_ = (aircraft_record.get("mode_s") or "").lower()
+    if not hex_:
+        return {"registration":reg,"flights":[],"note":"No Mode-S hex was available for this registration."}
+    try:
+        assert history_client
+        dr = await history_client.get("/api/v1/data-range")
+        dr.raise_for_status()
+        date_range = dr.json()
+        last_date = datetime.strptime(date_range["last_date"], "%Y-%m-%d").date()
+        first_date = datetime.strptime(date_range["first_date"], "%Y-%m-%d").date()
+        end_date = last_date + timedelta(days=1)
+        start_date = max(first_date, last_date - timedelta(days=30))
+        request_body = {
+            "match":{"icao24":[hex_]},
+            "limit":limit,
+            "include_path":False,
+            "window_days":7,
+            "start_from":start_date.isoformat()+"T00:00:00Z",
+            "end_date":end_date.isoformat()+"T00:00:00Z"
+        }
+        results = []
+        for _ in range(6):
+            response = await history_client.post("/api/v1/query", json=request_body)
+            response.raise_for_status()
+            page = response.json()
+            results.extend(page.get("flights", []))
+            cursor = page.get("cursor")
+            if not cursor:
+                break
+            request_body["cursor"] = cursor
+        result = {
+            "registration":reg,
+            "hex":hex_,
+            "aircraft":aircraft_record,
+            "flights":results[:limit],
+            "archive_start":start_date.isoformat(),
+            "archive_end":last_date.isoformat(),
+            "note":"Historical archive coverage ends "+last_date.isoformat()+". This is ADS-B-observed activity, not a complete record of every flight."
+        }
+        history_cache[reg] = (time.monotonic(), result)
+        return result
+    except Exception as exc:
+        log.warning("Historical archive query failed for %s: %s", reg, exc)
+        return {"registration":reg,"hex":hex_,"aircraft":aircraft_record,"flights":[],"note":"Historical archive is temporarily unavailable: "+str(exc)}
 
 @app.get("/api/flights")
 async def get_flights():
