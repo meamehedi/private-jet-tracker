@@ -254,7 +254,7 @@ async def get_history(registration: str, limit: int = Query(default=200, ge=1, l
             "end_date":end_date.isoformat()+"T00:00:00Z"
         }
         results = []
-        for _ in range(20):
+        for _ in range(100):
             response = await history_client.post("/query", json=request_body)
             response.raise_for_status()
             page = response.json()
