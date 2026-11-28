@@ -50,7 +50,32 @@ PEOPLE = [
     {"name":"Kylie Jenner","aliases":[],"aircraft":[{"reg":"N810KJ","type":"Bombardier Global 7500","status":"Publicly linked user"}]},
     {"name":"Mark Cuban","aliases":[],"aircraft":[{"reg":"N921MT","type":"Bombardier Global 6000","status":"Publicly linked user"}]},
     {"name":"Toto Wolff","aliases":[],"aircraft":[{"reg":"OE-LFS","type":"Bombardier Global 6000","status":"Reported association"},{"reg":"OE-LIT","type":"Bombardier Global 6000","status":"Publicly linked user"}]},
-    {"name":"Neymar Jr.","aliases":["Neymar"],"aircraft":[{"reg":"PS-NJR","type":"Dassault Falcon 900LX","status":"Registered to company"}]},
+    {"name":"Neymar Jr.","aliases":["Neymar"],"aircraft":[{"reg":"PS-NJR","type":"Dassault Falcon 900LX","status":"Registered to company"}]},,
+    {"name":"Dwayne Johnson","aliases":["The Rock"],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N1089","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"George Lucas","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N138GL","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Matt Damon","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N444WT","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"John Travolta","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N905FJ","type":"Private jet (model not specified)","status":"Reported association"},{"reg":"N59DB","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Mark Wahlberg","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N143MW","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Harrison Ford","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N6GU","type":"Aircraft (model not specified)","status":"Reported association"},{"reg":"N28S","type":"Aircraft (model not specified)","status":"Reported association"},{"reg":"N6HY","type":"Aircraft (model not specified)","status":"Reported association"}]},
+    {"name":"Steven Spielberg","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N900KS","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Marc Anthony","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N513MA","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"J Balvin","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"9H-JBJ","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Garth Brooks","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N810GT","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Rick Ross","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N33055","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"DJ Khaled","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N2320","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Kid Rock","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N71KR","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Maluma","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N94JL","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Luke Bryan","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N506AB","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Elton John","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"M-EDZE","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Nicki Minaj","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N428KS","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Lionel Messi","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"LV-IRQ","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Patrick Mahomes","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N84PH","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Alex Rodriguez","aliases":["A-Rod"],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N313AR","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Neymar","aliases":["Neymar Jr."],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"PR-SMK","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Mukesh Ambani","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"VT-AKV","type":"Private jet (model not specified)","status":"Reported association"},{"reg":"VT-ASR","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Steve Ballmer","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N709DS","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Larry Page","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N618PB","type":"Private jet (model not specified)","status":"Reported association"}]},
+    {"name":"Michael Dell","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars","aircraft":[{"reg":"N6D","type":"Private jet (model not specified)","status":"Reported association"}]}
 ]
 PEOPLE_SOURCE = "https://www.aviorajets.com/registration"
 
@@ -178,7 +203,7 @@ async def search(q: str = Query(min_length=2, max_length=80)):
         matched = any(term in n.lower() or n.lower() in term for n in names)
         aircraft_match = [a for a in person["aircraft"] if term in a["reg"].lower()]
         if matched or aircraft_match:
-            people.append({**person,"source_url":PEOPLE_SOURCE,"association":"Publicly reported association","aircraft":[{**a,"live_seen":any((x.get("reg") or "").upper()==a["reg"] for x in live.values())} for a in person["aircraft"]]})
+            people.append({**person,"source_url":person.get("source_url", PEOPLE_SOURCE),"association":"Publicly reported association","aircraft":[{**a,"live_seen":any((x.get("reg") or "").upper()==a["reg"] for x in live.values())} for a in person["aircraft"]]})
     aircraft = [a for a in live.values() if any(term in str(a.get(k) or "").lower() for k in ("reg","hex","type_code","type","operator","callsign"))]
     # Registration lookup works for US and international tail numbers, even when
     # the aircraft is not currently transmitting a live ADS-B position.
@@ -205,7 +230,7 @@ async def search(q: str = Query(min_length=2, max_length=80)):
 
 @app.get("/api/people")
 async def people():
-    return {"people":[{**p,"source_url":PEOPLE_SOURCE,"association":"Publicly reported association"} for p in PEOPLE]}
+    return {"people":[{**p,"source_url":p.get("source_url", PEOPLE_SOURCE),"association":"Publicly reported association"} for p in PEOPLE]}
 
 @app.get("/api/aircraft/{hex}")
 async def get_aircraft(hex: str):
