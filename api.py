@@ -193,8 +193,16 @@ async def search(q: str = Query(min_length=2, max_length=80)):
         if matched or aircraft_match:
             people.append({**person,"source_url":person.get("source_url", PEOPLE_SOURCE),"association":"Publicly reported association","aircraft":[{**a,"live_seen":any((x.get("reg") or "").upper()==a["reg"] for x in live.values())} for a in person["aircraft"]]})
     aircraft = [a for a in live.values() if any(term in str(a.get(k) or "").lower() for k in ("reg","hex","type_code","type","operator","callsign"))]
-    # Registration lookup works for US and international tail numbers, even when
-    # the aircraft is not currently transmitting a live ADS-B position.
+    # Try the live aggregator's registration endpoint before the slower
+    # registry lookup. This also works for international registrations.
+    if not aircraft and len(term) >= 3 and any(ch.isdigit() for ch in term):
+        try:
+            payload = await fetch_path("/v2/reg/" + term.upper())
+            now_ms = float(payload.get("now") or time.time() * 1000)
+            aircraft = [item for raw in payload.get("ac", []) if (item := normalize(raw, now_ms))]
+        except Exception as exc:
+            log.info("No current ADS-B registration result for %s: %s", term, exc)
+    # Registry lookup still provides aircraft details when there is no current signal.
     if not aircraft and len(term) >= 3 and any(ch.isdigit() for ch in term):
         try:
             async with httpx.AsyncClient(timeout=15) as registry:
