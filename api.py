@@ -1,0 +1,191 @@
+import asyncio
+import logging
+import time
+from datetime import datetime, timezone
+from typing import Any
+
+import httpx
+from fastapi import FastAPI, Query
+from fastapi.middleware.cors import CORSMiddleware
+
+logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("jettrace")
+
+BASE = "https://api.adsb.lol"
+POLL_SECONDS = 60
+JET_TYPES = sorted(set("""
+GLF2 GLF3 GLF4 GLF5 GLF6 GLF7 GLF7T GLEX GL5T GL6T GL7T GL8T GA5C GA6C GA7C GA8C
+G150 G280 G500 G600 G650 G700 G800 GIV G450 G550 G650ER
+CL30 CL35 CL60 CL65 CL2T C25A C25B C25C C25M C510 C525 C525A C525B C525C C550 C560 C56X C650 C680 C68A C700 C750
+FA10 FA20 FA50 FA7X FA8X F900 F2TH F200 E50P E55P E545 E550
+LJ35 LJ40 LJ45 LJ55 LJ60 LJ75 H25B HDJT BE40 PRM1 SF50 EA50 PC24 PC12
+E35L E75L E75S
+""".split()))
+
+# Public-source associations are deliberately labelled as reported, not as proof of ownership.
+PEOPLE = [
+    {"name":"Taylor Swift","aliases":[],"aircraft":[{"reg":"N3200X","type":"Dassault Falcon 7X"}]},
+    {"name":"Elon Musk","aliases":[],"aircraft":[{"reg":"N628TS","type":"Gulfstream G650ER"}]},
+    {"name":"Kim Kardashian","aliases":[],"aircraft":[{"reg":"N1980K","type":"Gulfstream G650ER"}]},
+    {"name":"Oprah Winfrey","aliases":[],"aircraft":[{"reg":"N540W","type":"Gulfstream G700"}]},
+    {"name":"Bill Gates","aliases":[],"aircraft":[{"reg":"N194WM","type":"Gulfstream G650ER"}]},
+    {"name":"Jeff Bezos","aliases":[],"aircraft":[{"reg":"N11AF","type":"Gulfstream G700"}]},
+    {"name":"Michael Jordan","aliases":[],"aircraft":[{"reg":"N236MJ","type":"Gulfstream G650ER"}]},
+    {"name":"Tiger Woods","aliases":[],"aircraft":[{"reg":"N517TW","type":"Gulfstream G550"}]},
+    {"name":"Jay-Z","aliases":["Shawn Carter"],"aircraft":[{"reg":"N44440","type":"Bombardier Global 7500"}]},
+    {"name":"Tyler Perry","aliases":[],"aircraft":[{"reg":"N378TP","type":"Bombardier Global 7500"}]},
+]
+PEOPLE_SOURCE = "https://www.aviorajets.com/registration"
+
+live: dict[str, dict[str, Any]] = {}
+flights: list[dict[str, Any]] = []
+active: dict[str, dict[str, Any]] = {}
+positions: dict[str, list[dict[str, Any]]] = {}
+last_refresh: float = 0
+refresh_lock = asyncio.Lock()
+client: httpx.AsyncClient | None = None
+
+app = FastAPI(title="JETTRACE Public Aircraft API")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
+
+def utc(ts: float) -> str:
+    return datetime.fromtimestamp(ts, timezone.utc).isoformat()
+
+def normalize(ac: dict, now_ms: float) -> dict | None:
+    hx = str(ac.get("hex") or "").lower()
+    if not hx or hx.startswith("~") or ac.get("lat") is None or ac.get("lon") is None:
+        return None
+    alt = ac.get("alt_baro")
+    return {
+        "hex": hx, "reg": ac.get("r"), "type_code": ac.get("t"),
+        "type": ac.get("desc"), "operator": ac.get("ownOp"),
+        "callsign": (ac.get("flight") or "").strip(),
+        "lat": ac.get("lat"), "lon": ac.get("lon"),
+        "alt_ft": alt if isinstance(alt, (int, float)) else None,
+        "on_ground": alt == "ground" or ac.get("gs") == 0,
+        "gs": ac.get("gs"), "track": ac.get("track"),
+        "last_seen": utc((now_ms / 1000) - float(ac.get("seen_pos") or 0)),
+        "source": "ADSB.lol",
+    }
+
+async def fetch_path(path: str) -> dict:
+    assert client
+    response = await client.get(path)
+    response.raise_for_status()
+    return response.json()
+
+async def poll_once() -> None:
+    global last_refresh
+    async with refresh_lock:
+        now = time.monotonic()
+        if now - last_refresh < 15:
+            return
+        found: dict[str, dict] = {}
+        # ADSB.lol accepts comma-separated type codes. Batch to keep requests bounded.
+        for i in range(0, len(JET_TYPES), 10):
+            path = "/v2/type/" + ",".join(JET_TYPES[i:i+10])
+            try:
+                payload = await fetch_path(path)
+                now_ms = float(payload.get("now") or time.time() * 1000)
+                for raw in payload.get("ac", []):
+                    item = normalize(raw, now_ms)
+                    if item:
+                        found[item["hex"]] = item
+            except Exception as exc:
+                log.warning("ADSB.lol request failed for batch %s: %s", i // 10, exc)
+            await asyncio.sleep(1.1)
+        now_ts = time.time()
+        for hx, item in found.items():
+            live[hx] = item
+            hist = positions.setdefault(hx, [])
+            hist.append({"ts": item["last_seen"], "lat": item["lat"], "lon": item["lon"], "alt_ft": item["alt_ft"]})
+            if len(hist) > 500:
+                del hist[:-500]
+            is_air = not item["on_ground"]
+            if is_air and hx not in active:
+                active[hx] = {"hex":hx,"reg":item["reg"],"type_code":item["type_code"],"started_at":item["last_seen"],"first_lat":item["lat"],"first_lon":item["lon"],"open":True}
+            elif not is_air and hx in active:
+                row = active.pop(hx)
+                row.update({"ended_at":item["last_seen"],"last_lat":item["lat"],"last_lon":item["lon"],"open":False})
+                flights.insert(0, row)
+        # Close flights after the aircraft disappears from the feed for 30 minutes.
+        for hx, row in list(active.items()):
+            seen = live.get(hx, {}).get("last_seen")
+            if seen and now_ts - datetime.fromisoformat(seen).timestamp() > 1800:
+                row.update({"ended_at":seen,"open":False})
+                flights.insert(0, active.pop(hx))
+        del flights[500:]
+        last_refresh = time.monotonic()
+        log.info("refresh complete: %d private/business aircraft", len(found))
+
+async def poll_loop() -> None:
+    while True:
+        try:
+            await poll_once()
+        except Exception:
+            log.exception("poll failed")
+        await asyncio.sleep(POLL_SECONDS)
+
+@app.on_event("startup")
+async def startup():
+    global client
+    client = httpx.AsyncClient(base_url=BASE, timeout=25, headers={"User-Agent":"JETTRACE/1.0"})
+    asyncio.create_task(poll_loop())
+
+@app.on_event("shutdown")
+async def shutdown():
+    if client:
+        await client.aclose()
+
+@app.get("/api/health")
+async def health():
+    return {"ok":True,"source":"ADSB.lol","last_refresh":utc(time.time() - (time.monotonic()-last_refresh)) if last_refresh else None,"aircraft_count":len(live)}
+
+@app.get("/api/live")
+async def get_live():
+    if not last_refresh or time.monotonic() - last_refresh > 90:
+        asyncio.create_task(poll_once())
+    rows = sorted(live.values(), key=lambda x: x.get("last_seen") or "", reverse=True)
+    return {"aircraft":rows,"count":len(rows),"airborne":sum(not x["on_ground"] for x in rows),"updated_at":utc(time.time() - (time.monotonic()-last_refresh)) if last_refresh else None}
+
+@app.get("/api/search")
+async def search(q: str = Query(min_length=2, max_length=80)):
+    term = q.strip().lower()
+    people = []
+    for person in PEOPLE:
+        names = [person["name"], *person["aliases"]]
+        matched = any(term in n.lower() or n.lower() in term for n in names)
+        aircraft_match = [a for a in person["aircraft"] if term in a["reg"].lower()]
+        if matched or aircraft_match:
+            people.append({**person,"source_url":PEOPLE_SOURCE,"association":"Publicly reported association","aircraft":[{**a,"live_seen":any((x.get("reg") or "").upper()==a["reg"] for x in live.values())} for a in person["aircraft"]]})
+    aircraft = [a for a in live.values() if any(term in str(a.get(k) or "").lower() for k in ("reg","hex","type_code","type","operator","callsign"))]
+    if not aircraft and term.upper().startswith("N"):
+        try:
+            payload = await fetch_path("/v2/reg/" + term.upper())
+            now_ms = float(payload.get("now") or time.time()*1000)
+            aircraft = [x for raw in payload.get("ac",[]) if (x:=normalize(raw,now_ms))]
+        except Exception:
+            pass
+    return {"people":people,"aircraft":aircraft}
+
+@app.get("/api/people")
+async def people():
+    return {"people":[{**p,"source_url":PEOPLE_SOURCE,"association":"Publicly reported association"} for p in PEOPLE]}
+
+@app.get("/api/aircraft/{hex}")
+async def get_aircraft(hex: str):
+    item = live.get(hex.lower())
+    if item:
+        return item
+    try:
+        payload = await fetch_path("/v2/hex/" + hex.lower())
+        now_ms = float(payload.get("now") or time.time()*1000)
+        result = [x for raw in payload.get("ac",[]) if (x:=normalize(raw,now_ms))]
+        return result[0] if result else {"detail":"No recent ADS-B position found"}
+    except Exception:
+        return {"detail":"Aircraft not found in the current feed"}
+
+@app.get("/api/flights")
+async def get_flights():
+    rows = list(flights) + list(active.values())
+    return {"flights":rows[:200],"note":"Flight sessions are inferred from observations collected while this service is running; this is not a complete historical flight archive."}
