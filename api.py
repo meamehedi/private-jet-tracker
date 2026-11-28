@@ -260,15 +260,24 @@ async def get_history(registration: str, limit: int = Query(default=200, ge=1, l
             "end_date":end_date.isoformat()+"T00:00:00Z"
         }
         results = []
-        for _ in range(100):
+        for _ in range(120):
             response = await history_client.post("/query", json=request_body)
             response.raise_for_status()
             page = response.json()
             results.extend(page.get("flights", []))
-            cursor = page.get("cursor")
-            if not cursor or len(results) >= limit:
+            if len(results) >= limit:
                 break
-            request_body["cursor"] = cursor
+            cursor = page.get("cursor")
+            if cursor:
+                request_body["cursor"] = cursor
+                continue
+            # The archive API advances in seven-day windows. Once a window is
+            # exhausted, use its window_from as the next exclusive end date.
+            window_from = page.get("window_from")
+            if not window_from or window_from <= request_body["start_from"]:
+                break
+            request_body.pop("cursor", None)
+            request_body["end_date"] = window_from
         results.sort(key=lambda row: row.get("start_ts") or "", reverse=True)
         result = {
             "registration":reg,
