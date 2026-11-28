@@ -50,7 +50,13 @@ PEOPLE = [
     {"name":"Kylie Jenner","aliases":[],"aircraft":[{"reg":"N810KJ","type":"Bombardier Global 7500","status":"Publicly linked user"}]},
     {"name":"Mark Cuban","aliases":[],"aircraft":[{"reg":"N921MT","type":"Bombardier Global 6000","status":"Publicly linked user"}]},
     {"name":"Toto Wolff","aliases":[],"aircraft":[{"reg":"OE-LFS","type":"Bombardier Global 6000","status":"Reported association"},{"reg":"OE-LIT","type":"Bombardier Global 6000","status":"Publicly linked user"}]},
-    {"name":"Neymar Jr.","aliases":["Neymar"],"aircraft":[{"reg":"PS-NJR","type":"Dassault Falcon 900LX","status":"Registered to company"}]},
+    {"name":"Neymar Jr.","aliases":["Neymar"],"aircraft":[{"reg":"PS-NJR","type":"Dassault Falcon 900LX","status":"Registered to company"}]},,
+    {"name":"Dwayne Johnson","aliases":["The Rock"],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars/dwayne-johnson","aircraft":[{"reg":"N1089","type":"Bombardier Global 7500/8000","status":"Reported association"}]},
+    {"name":"John Travolta","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars/john-travolta","aircraft":[{"reg":"N905FJ","type":"Dassault Falcon 900","status":"Reported association"},{"reg":"N59DB","type":"Bombardier Global 6000/6500","status":"Reported association"}]},
+    {"name":"Matt Damon","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/n444wt","aircraft":[{"reg":"N444WT","type":"Bombardier Global 7500/8000","status":"Reported association"}]},
+    {"name":"Mark Wahlberg","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars/mark-wahlberg","aircraft":[{"reg":"N143MW","type":"Bombardier Global 6000/6500","status":"Reported association"}]},
+    {"name":"George Lucas","aliases":[],"source_url":"https://www.celebplanes.com/celebrity/george-lucas","aircraft":[{"reg":"N138GL","type":"Gulfstream G700","status":"Reported association"}]},
+    {"name":"Harrison Ford","aliases":[],"source_url":"https://www.privjet.net/en/private-jet-tracker/stars/harrison-ford","aircraft":[{"reg":"N6GU","type":"Cessna Citation Sovereign","status":"Reported association"},{"reg":"N28S","type":"Aircraft model not specified","status":"Reported association"},{"reg":"N6HY","type":"Aircraft model not specified","status":"Reported association"}]}
 ]
 PEOPLE_SOURCE = "https://www.aviorajets.com/registration"
 
