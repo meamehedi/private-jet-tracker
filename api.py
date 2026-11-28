@@ -146,7 +146,7 @@ async def poll_loop() -> None:
 async def startup():
     global client, history_client
     client = httpx.AsyncClient(base_url=BASE, timeout=25, headers={"User-Agent":"JETTRACE/1.0"})
-    history_client = httpx.AsyncClient(base_url="https://adsb.aero", timeout=35, headers={"User-Agent":"JETTRACE/1.0"})
+    history_client = httpx.AsyncClient(base_url="https://adsb.aero/api/v1", timeout=35, headers={"User-Agent":"JETTRACE/1.0"})
     asyncio.create_task(poll_loop())
 
 @app.on_event("shutdown")
@@ -225,7 +225,7 @@ async def get_history(registration: str, limit: int = Query(default=200, ge=1, l
         return {"registration":reg,"flights":[],"note":"No Mode-S hex was available for this registration."}
     try:
         assert history_client
-        dr = await history_client.get("/api/v1/data-range")
+        dr = await history_client.get("/data-range")
         dr.raise_for_status()
         date_range = dr.json()
         last_date = datetime.strptime(date_range["last_date"], "%Y-%m-%d").date()
@@ -233,26 +233,27 @@ async def get_history(registration: str, limit: int = Query(default=200, ge=1, l
         end_date = last_date + timedelta(days=1)
         start_date = max(first_date, last_date - timedelta(days=30))
         request_body = {
-            "match":{"icao24":[hex_]},
-            "limit":limit,
+            "match":{"registration_prefix":reg},
+            "limit":min(limit,1000),
             "include_path":False,
             "window_days":7,
             "start_from":start_date.isoformat()+"T00:00:00Z",
             "end_date":end_date.isoformat()+"T00:00:00Z"
         }
         results = []
-        for _ in range(6):
-            response = await history_client.post("/api/v1/query", json=request_body)
+        for _ in range(20):
+            response = await history_client.post("/query", json=request_body)
             response.raise_for_status()
             page = response.json()
             results.extend(page.get("flights", []))
             cursor = page.get("cursor")
-            if not cursor:
+            if not cursor or len(results) >= limit:
                 break
             request_body["cursor"] = cursor
+        results.sort(key=lambda row: row.get("start_ts") or "", reverse=True)
         result = {
             "registration":reg,
-            "hex":hex_,
+            "hex":hex_ or None,
             "aircraft":aircraft_record,
             "flights":results[:limit],
             "archive_start":start_date.isoformat(),
