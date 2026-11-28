@@ -9,9 +9,9 @@ from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 logging.basicConfig(level=logging.INFO)
-log = logging.getLogger("jettrace")
+log = logging.getLogger("meheditracker")
 
-BASE = "https://api.airplanes.live"
+BASES = ["https://api.adsb.lol", "https://api.airplanes.live"]
 POLL_SECONDS = 300  # stay within the public anonymous API quota
 JET_TYPES = sorted(set("""
 GLF2 GLF3 GLF4 GLF5 GLF6 GLF7 GLF7T GLEX GL5T GL6T GL7T GL8T GA5C GA6C GA7C GA8C
@@ -70,7 +70,7 @@ client: httpx.AsyncClient | None = None
 history_client: httpx.AsyncClient | None = None
 history_cache: dict[str, tuple[float, dict]] = {}
 
-app = FastAPI(title="JETTRACE Public Aircraft API")
+app = FastAPI(title="MehediTracker Public Aircraft API")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"], allow_headers=["*"])
 
 def utc(ts: float) -> str:
@@ -95,9 +95,16 @@ def normalize(ac: dict, now_ms: float) -> dict | None:
 
 async def fetch_path(path: str) -> dict:
     assert client
-    response = await client.get(path)
-    response.raise_for_status()
-    return response.json()
+    last_error = None
+    for base in BASES:
+        try:
+            response = await client.get(base + path)
+            response.raise_for_status()
+            return response.json()
+        except Exception as exc:
+            last_error = exc
+            log.warning("ADS-B provider %s failed: %s", base, exc)
+    raise RuntimeError(f"All live ADS-B providers failed: {last_error}")
 
 async def poll_once() -> None:
     global last_refresh
@@ -151,8 +158,8 @@ async def poll_loop() -> None:
 @app.on_event("startup")
 async def startup():
     global client, history_client
-    client = httpx.AsyncClient(base_url=BASE, timeout=25, headers={"User-Agent":"JETTRACE/1.0"})
-    history_client = httpx.AsyncClient(base_url="https://adsb.aero/api/v1", timeout=35, headers={"User-Agent":"JETTRACE/1.0"})
+    client = httpx.AsyncClient(timeout=25, headers={"User-Agent":"MehediTracker/1.0 (public aircraft research dashboard)"})
+    history_client = httpx.AsyncClient(base_url="https://adsb.aero/api/v1", timeout=35, headers={"User-Agent":"MehediTracker/1.0"})
     asyncio.create_task(poll_loop())
 
 @app.on_event("shutdown")
@@ -296,5 +303,29 @@ async def get_history(registration: str, limit: int = Query(default=200, ge=1, l
 
 @app.get("/api/flights")
 async def get_flights():
-    rows = list(flights) + list(active.values())
-    return {"flights":rows[:200],"note":"Flight sessions are inferred from observations collected while this service is running; this is not a complete historical flight archive."}
+    # The Flight log tab should show actual archived observations, not only
+    # flights inferred after this Render process started.
+    try:
+        assert history_client
+        response = await history_client.post("/query", json={
+            "limit": 200,
+            "include_path": False,
+            "window_days": 7
+        })
+        response.raise_for_status()
+        page = response.json()
+        rows = page.get("flights", [])
+        return {
+            "flights": rows,
+            "source": "adsb.aero historical ADS-B archive",
+            "window_from": page.get("window_from"),
+            "note": "Latest archived flight records. Search an aircraft registration to see its longer history."
+        }
+    except Exception as exc:
+        log.warning("Historical flight log query failed: %s", exc)
+        rows = list(flights) + list(active.values())
+        return {
+            "flights": rows[:200],
+            "source": "Local live observations",
+            "note": "The historical flight log is temporarily unavailable. Showing only observations collected since this service started."
+        }
